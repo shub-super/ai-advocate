@@ -1,0 +1,8 @@
+streamlit
+pydantic>=2
+qdrant-client
+onnxruntime
+pypdf
+pytesseract
+Pillow
+httpx
