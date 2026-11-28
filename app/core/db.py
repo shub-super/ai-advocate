@@ -1,4 +1,4 @@
-"""Phase 1: Case State database.
+"""Phase 1 + 5a: Case State database.
 
 Blueprint V7 rule #2: every record is scoped by case_id (+ user_id),
 so full erasure is a filtered DELETE and multi-case isolation is guaranteed.
@@ -15,13 +15,27 @@ CREATE TABLE IF NOT EXISTS case_profile (
     role               TEXT CHECK (role IN ('husband','wife') OR role IS NULL),
     marriage_date      TEXT,
     children_count     INTEGER,
-    personal_law       TEXT,            -- e.g. 'Hindu Marriage Act 1955'
-    forums             TEXT,            -- JSON list of forums/courts
-    parallel_cases     TEXT,            -- JSON of case numbers across proceedings
+    personal_law       TEXT,
+    forums             TEXT,
+    parallel_cases     TEXT,
     counsel_details    TEXT,
-    vintage            TEXT,            -- 'post_bns' (post-1 July 2024) or 'predecessor'
+    vintage            TEXT,
     created_at         TEXT DEFAULT (datetime('now')),
     updated_at         TEXT
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id             TEXT PRIMARY KEY,
+    case_id            TEXT NOT NULL,
+    user_id            TEXT NOT NULL,
+    filename           TEXT NOT NULL,
+    stored_path        TEXT NOT NULL,
+    doc_kind           TEXT,            -- petition / FIR / order / notice / affidavit / other
+    extraction_method  TEXT,            -- pypdf / txt / ocr
+    raw_text           TEXT,
+    chunk_count        INTEGER,
+    status             TEXT DEFAULT 'uploaded',  -- uploaded -> extracted -> confirmed
+    created_at         TEXT DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS chronology (
@@ -31,7 +45,7 @@ CREATE TABLE IF NOT EXISTS chronology (
     event_date         TEXT,
     description        TEXT NOT NULL,
     source_doc         TEXT,
-    provenance         TEXT,            -- citation: page/para/order no
+    provenance         TEXT,
     supersedes_order_id INTEGER REFERENCES chronology(event_id),
     created_at         TEXT DEFAULT (datetime('now'))
 );
@@ -77,7 +91,7 @@ CREATE TABLE IF NOT EXISTS financial_ledger (
     case_id            TEXT NOT NULL,
     user_id            TEXT NOT NULL,
     entry_date         TEXT,
-    category           TEXT,            -- alimony, maintenance, stridhan, expenses...
+    category           TEXT,
     amount_inr         REAL,
     currency           TEXT DEFAULT 'INR',
     direction          TEXT CHECK (direction IN ('paid','received','payable','receivable')
@@ -103,10 +117,10 @@ CREATE TABLE IF NOT EXISTS advice_log (
     case_id            TEXT NOT NULL,
     user_id            TEXT NOT NULL,
     timestamp          TEXT DEFAULT (datetime('now')),
-    mode               TEXT,            -- which of the 7 operational modes produced it
+    mode               TEXT,
     question           TEXT,
     response           TEXT,
-    citations          TEXT,            -- JSON; empty = guardrail held (citation-or-silence)
+    citations          TEXT,
     position           TEXT,
     options            TEXT,
     risks              TEXT,
@@ -117,16 +131,15 @@ CREATE TABLE IF NOT EXISTS record_versions (
     version_id         INTEGER PRIMARY KEY AUTOINCREMENT,
     case_id            TEXT NOT NULL,
     user_id            TEXT NOT NULL,
-    entity_type        TEXT NOT NULL,   -- table name of the superseded record
+    entity_type        TEXT NOT NULL,
     entity_id          INTEGER NOT NULL,
     version_no         INTEGER NOT NULL,
-    payload            TEXT NOT NULL,   -- JSON snapshot of the row before correction
+    payload            TEXT NOT NULL,
     reason             TEXT,
     supersedes_version_id INTEGER REFERENCES record_versions(version_id),
     created_at         TEXT DEFAULT (datetime('now'))
 );
 
--- ----- FTS5 full-text search (spec: SQLite with FTS5) -----
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_case_text USING fts5(
     text, entity_type UNINDEXED, entity_id UNINDEXED, case_id UNINDEXED, user_id UNINDEXED
 );
@@ -155,7 +168,7 @@ END;
 """
 
 CASE_TABLES = [
-    "case_profile", "chronology", "issues_reliefs",
+    "case_profile", "documents", "chronology", "issues_reliefs",
     "allegations_facts_evidence", "evidence_ledger",
     "financial_ledger", "deadlines", "advice_log", "record_versions",
 ]

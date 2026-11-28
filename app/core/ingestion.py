@@ -87,7 +87,7 @@ def chunk_text(text: str, chunk_size: int = 1200, overlap: int = 150) -> list:
     return chunks
 
 
-def record_extracted_document(conn, doc: dict, raw_text: str, method: str) -> int:
+def record_extracted_document(conn, doc: dict, raw_text: str, method: str, status: str = "extracted") -> int:
     """Write the extraction record with status 'extracted' (awaiting confirmation)."""
     init_db(conn)
     chunk_count = len(chunk_text(raw_text)) if raw_text else 0
@@ -98,7 +98,7 @@ def record_extracted_document(conn, doc: dict, raw_text: str, method: str) -> in
         (
             doc["doc_id"], doc["case_id"], doc["user_id"], doc["filename"],
             doc["stored_path"], doc.get("doc_kind"), method, raw_text, chunk_count,
-            "extracted",
+            status,
         ),
     )
     conn.commit()
