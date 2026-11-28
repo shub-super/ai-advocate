@@ -1,4 +1,4 @@
-"""Phase 3: embedded Qdrant vector store.
+"""Phase 3 + 5b: embedded Qdrant vector store.
 
 Blueprint V7 rule #2: every vector point's payload carries case_id and
 user_id. Search is always scoped to one case; erasure deletes all points
@@ -22,7 +22,7 @@ from qdrant_client.models import (
 from app.core import config
 
 COLLECTION = "case_chunks"
-DEFAULT_VECTOR_DIM = 1024  # bge-m3 embedding size; ingestion (Phase 5) supplies real vectors
+DEFAULT_VECTOR_DIM = 1024  # bge-m3 dense dimension
 
 
 def point_id(case_id: str, chunk_id: str) -> str:
@@ -33,12 +33,24 @@ def get_client(path=None) -> QdrantClient:
     return QdrantClient(path=str(path or config.VECTOR_DIR))
 
 
-def ensure_collection(client: QdrantClient, dim: int = DEFAULT_VECTOR_DIM) -> None:
-    if not client.collection_exists(COLLECTION):
-        client.create_collection(
-            COLLECTION,
-            vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
-        )
+def ensure_collection(client: QdrantClient, dim: int = DEFAULT_VECTOR_DIM) -> bool:
+    """Create the collection; rebuild it if the embedding dimension changed.
+
+    Returns True if the collection was (re)created fresh. A rebuild happens
+    when switching embedders (e.g. dev hash -> bge-m3); old vectors must be
+    re-ingested afterwards.
+    """
+    if client.collection_exists(COLLECTION):
+        info = client.get_collection(COLLECTION)
+        current = info.config.params.vectors.size
+        if current == dim:
+            return False
+        client.delete_collection(COLLECTION)  # dimension changed: rebuild
+    client.create_collection(
+        COLLECTION,
+        vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
+    )
+    return True
 
 
 def upsert_chunks(client: QdrantClient, case_id: str, user_id: str, chunks: list) -> None:
@@ -65,12 +77,8 @@ def _case_filter(case_id: str) -> Filter:
     return Filter(must=[FieldCondition(key="case_id", match=MatchValue(value=case_id))])
 
 
-def search_scoped(
-    client: QdrantClient,
-    case_id: str,
-    query_vector: list,
-    top_k: int = 5,
-) -> list:
+def search_scoped(client: QdrantClient, case_id: str, query_vector: list,
+                  top_k: int = 5) -> list:
     """Similarity search restricted to one case. Cross-case hits are impossible."""
     if not client.collection_exists(COLLECTION):
         return []
@@ -90,7 +98,7 @@ def count_points_by_case(client: QdrantClient, case_id: str) -> int:
 
 
 def wipe_points_by_case(client: QdrantClient, case_id: str) -> None:
-    """Section 2.1.2: delete all points for this case. No-op if collection empty/missing."""
+    """Section 2.1.2: delete all points for this case. No-op if collection missing."""
     if not client.collection_exists(COLLECTION):
         return
     client.delete(COLLECTION, points_selector=_case_filter(case_id))
