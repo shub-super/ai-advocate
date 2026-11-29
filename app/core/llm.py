@@ -13,7 +13,7 @@ from app.core import config
 
 PROVIDERS = [
     ("groq", "https://api.groq.com/openai/v1/chat/completions",
-     "llama-3.3-70b-versatile"),
+     "openai/gpt-oss-20b"),
     ("mistral", "https://api.mistral.ai/v1/chat/completions",
      "mistral-small-latest"),
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions",
