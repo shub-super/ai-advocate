@@ -72,7 +72,10 @@ def chat(messages: list, max_tokens: int = 900) -> dict:
                         "max_tokens": max_tokens, "temperature": 0.2}
             req = urllib.request.Request(
                 url, data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json"},
+                headers={
+                "Content-Type": "application/json",
+                "User-Agent": "ai-advocate/1.0",
+            },
             )
             if key:
                 req.add_header("Authorization", "Bearer " + key)
