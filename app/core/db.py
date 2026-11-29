@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS deadlines (
     description        TEXT NOT NULL,
     forum              TEXT,
     priority           TEXT,
+    provenance         TEXT,
     status             TEXT DEFAULT 'open',
     created_at         TEXT DEFAULT (datetime('now'))
 );
@@ -182,8 +183,16 @@ def get_conn(db_path=None) -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Lightweight column migrations for databases created pre-5c."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(deadlines)")}
+    if cols and "provenance" not in cols:
+        conn.execute("ALTER TABLE deadlines ADD COLUMN provenance TEXT")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    _migrate(conn)
     conn.commit()
 
 

@@ -1,10 +1,9 @@
-"""Phase 6b: citation-or-silence guardrail.
+"""Phase 6b/7: citation-or-silence guardrail.
 
-Blueprint V7 hard rule: the assistant may never cite a statute, section,
+Blueprint V7 hard rule: the assistant may never show a statute, section,
 article, order or rule that is not present in the retrieved sources or the
-user's own case record. Callers check responses with citations_ok() before
-displaying; a failed check routes to the 'no citation available' path
-instead of hallucinated law.
+user's own case record. citations_ok() checks; strip_uncited() removes the
+offending sentences so nothing uncited is displayed as law.
 """
 import re
 
@@ -33,3 +32,15 @@ def citations_ok(response_text: str, sources: list) -> dict:
     blob = " ".join(sources or []).lower()
     uncited = [c for c in extract_citations(response_text) if c not in blob]
     return {"ok": not uncited, "uncited": uncited}
+
+
+def strip_uncited(text: str, sources: list):
+    """Returns (clean_text, removed_citations). Sentences containing an
+    uncited citation are dropped entirely, per citation-or-silence."""
+    check = citations_ok(text, sources)
+    if check["ok"]:
+        return text, []
+    uncited = set(check["uncited"])
+    sentences = re.split(r"(?<=[.!?])\s+", text or "")
+    kept = [s for s in sentences if not (set(extract_citations(s)) & uncited)]
+    return " ".join(kept), check["uncited"]
