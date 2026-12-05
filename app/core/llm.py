@@ -13,7 +13,11 @@ from app.core import config
 
 PROVIDERS = [
     ("groq", "https://api.groq.com/openai/v1/chat/completions",
-     "openai/gpt-oss-20b"),
+     "openai/gpt-oss-120b"),
+    ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+     "gemini-3.5-flash"),
+    ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+     "gemini-3.5-flash"),
     ("mistral", "https://api.mistral.ai/v1/chat/completions",
      "mistral-small-latest"),
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions",
@@ -21,7 +25,8 @@ PROVIDERS = [
     ("ollama", "http://localhost:11434/api/chat", "llama3.1"),
 ]
 
-ENV_KEYS = {"groq": "GROQ_API_KEY", "mistral": "MISTRAL_API_KEY",
+ENV_KEYS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY",
+            "gemini": "GEMINI_API_KEY", "mistral": "MISTRAL_API_KEY",
             "openrouter": "OPENROUTER_API_KEY"}
 
 
@@ -68,6 +73,10 @@ def chat(messages: list, max_tokens: int = 900) -> dict:
                 body = {"model": model, "messages": messages, "stream": False,
                         "options": {"num_predict": max_tokens}}
             else:
+                if name == "gemini":
+                    # Reasoning models spend thinking tokens from this cap;
+                    # floor it so small budgets cannot produce empty answers.
+                    max_tokens = max(max_tokens, 800)
                 body = {"model": model, "messages": messages,
                         "max_tokens": max_tokens, "temperature": 0.2}
             req = urllib.request.Request(
