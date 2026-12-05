@@ -21,7 +21,7 @@ PROVIDERS = [
     ("mistral", "https://api.mistral.ai/v1/chat/completions",
      "mistral-small-latest"),
     ("openrouter", "https://openrouter.ai/api/v1/chat/completions",
-     "google/gemma-4-31b-it:free"),
+     "google/gemma-4-26b-a4b-it:free"),
     ("ollama", "http://localhost:11434/api/chat", "llama3.1"),
 ]
 
